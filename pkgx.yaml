@@ -1,0 +1,7 @@
+# pkgx dev-environment manifest (https://docs.pkgx.sh).
+# With pkgx's `dev` integration, cd-ing in (or `dev`) puts the toolchain on PATH;
+# otherwise use ./taskw <task>.
+dependencies:
+  taskfile.dev: '*'   # the `task` runner
+  llvm.org: '*'       # clang, clang-format, llvm-cov, llvm-profdata
+  gnu.org/make: '*'   # make

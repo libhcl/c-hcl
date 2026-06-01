@@ -1,0 +1,17 @@
+#!/bin/sh
+# Run go-task; if it is not installed, fall back to pkgx, which also provides the
+# build/test toolchain (clang/llvm, make) on demand.
+#   ./taskw            # list tasks
+#   ./taskw test       # run a task
+set -eu
+
+if command -v task >/dev/null 2>&1; then
+  exec task "$@"
+fi
+if command -v pkgx >/dev/null 2>&1; then
+  exec pkgx +taskfile.dev +llvm.org +gnu.org/make -- task "$@"
+fi
+
+echo "taskw: neither 'task' nor 'pkgx' was found." >&2
+echo "       Install go-task (https://taskfile.dev) or pkgx (https://pkgx.sh)." >&2
+exit 127

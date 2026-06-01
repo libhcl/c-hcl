@@ -1,0 +1,33 @@
+# Taskfile for c-hcl (https://taskfile.dev).
+#
+#   task            # list tasks
+#   task test       # unit tests
+#   task cover      # coverage report
+#
+# No toolchain installed? pkgx provides everything on demand:
+#   dev             # if pkgx `dev` is integrated (reads pkgx.yaml)
+#   ./taskw test    # task if present, otherwise via pkgx
+version: "3"
+
+tasks:
+  default:
+    cmds: [task --list]
+    silent: true
+  build:
+    desc: Build the static library (libhcl.a)
+    cmds: [make all]
+  test:
+    desc: Run the unit tests
+    cmds: [make test]
+  cover:
+    desc: Coverage report (llvm-cov)
+    cmds: [make cover]
+  example:
+    desc: Build the example program
+    cmds: [make example]
+  fmt:
+    desc: Format sources with clang-format
+    cmds: [make fmt]
+  clean:
+    desc: Remove build/test/coverage artifacts
+    cmds: [make clean]
