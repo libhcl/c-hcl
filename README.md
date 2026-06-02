@@ -9,6 +9,9 @@ expressions, interpolation (`${...}`), functions, heredocs, or object-value
 literals. That keeps it tiny (one `.c`/`.h`, no third-party code) and easy to
 embed in any C project.
 
+The exact grammar that is parsed — lexical tokens, the EBNF, and the parsing
+strategy — is documented in [GRAMMAR.md](GRAMMAR.md).
+
 ```hcl
 # example.hcl
 name    = "demo"
