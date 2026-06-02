@@ -4,108 +4,13 @@
 #include <string.h>
 
 #include "hcl.h"
+#include "hcl_alloc.h"
+#include "hcl_internal.h"
 
 #ifdef HCL_FAULT_INJECT
-/* Test-only allocation fault injection: the (budget+1)-th allocation fails once
- * (one-shot), so the unit test can sweep every out-of-memory branch. Defined
- * before the malloc-family macros so these wrappers call libc. */
-int hcl_alloc_budget = -1;
-static bool hcl_should_fail(void) {
-  if (hcl_alloc_budget < 0)
-    return false;
-  if (hcl_alloc_budget == 0) {
-    hcl_alloc_budget = -1;
-    return true;
-  }
-  hcl_alloc_budget--;
-  return false;
-}
-static void *hcl_calloc(size_t a, size_t b) { return hcl_should_fail() ? NULL : calloc(a, b); }
-static void *hcl_realloc(void *p, size_t n) { return hcl_should_fail() ? NULL : realloc(p, n); }
-static char *hcl_strdup(const char *s) { return hcl_should_fail() ? NULL : strdup(s); }
-#define calloc hcl_calloc
-#define realloc hcl_realloc
-#define strdup hcl_strdup
+int hcl_alloc_budget = -1; /* storage; wrappers + macros live in hcl_alloc.h */
 #endif
 
-/* ===========================================================================
- * AST
- * ===========================================================================*/
-struct hcl_value {
-  hcl_kind kind;
-  char *str;         /* HCL_STRING */
-  double num;        /* HCL_NUMBER */
-  bool boolean;      /* HCL_BOOL */
-  hcl_value **items; /* HCL_LIST */
-  size_t n;
-};
-struct hcl_attr {
-  char *name;
-  hcl_value *value;
-};
-struct hcl_block {
-  char *type;
-  char **labels;
-  size_t nlabel;
-  hcl_body *body;
-};
-struct hcl_body {
-  hcl_attr **attrs;
-  size_t nattr;
-  hcl_block **blocks;
-  size_t nblock;
-};
-struct hcl_doc {
-  hcl_body *root;
-};
-
-static void value_free(hcl_value *v) {
-  if (v == NULL)
-    return;
-  free(v->str);
-  for (size_t i = 0; i < v->n; i++)
-    value_free(v->items[i]);
-  free(v->items);
-  free(v);
-}
-static void body_free(hcl_body *b);
-static void attr_free(hcl_attr *a) {
-  if (a == NULL)
-    return;
-  free(a->name);
-  value_free(a->value);
-  free(a);
-}
-static void block_free(hcl_block *b) {
-  if (b == NULL)
-    return;
-  free(b->type);
-  for (size_t i = 0; i < b->nlabel; i++)
-    free(b->labels[i]);
-  free(b->labels);
-  body_free(b->body);
-  free(b);
-}
-static void body_free(hcl_body *b) {
-  if (b == NULL)
-    return;
-  for (size_t i = 0; i < b->nattr; i++)
-    attr_free(b->attrs[i]);
-  free(b->attrs);
-  for (size_t i = 0; i < b->nblock; i++)
-    block_free(b->blocks[i]);
-  free(b->blocks);
-  free(b);
-}
-
-void hcl_free(hcl_doc *doc) {
-  if (doc == NULL)
-    return;
-  body_free(doc->root);
-  free(doc);
-}
-
-/* Append `item` to a dynamic pointer array. Returns false on OOM. */
 static bool push(void ***arr, size_t *n, void *item) {
   void **na = realloc(*arr, (*n + 1) * sizeof(void *));
   if (na == NULL)
@@ -502,76 +407,4 @@ hcl_doc *hcl_parse(const char *src, size_t len, char *err, size_t errsz) {
   }
   doc->root = root;
   return doc;
-}
-
-/* ===========================================================================
- * Accessors
- * ===========================================================================*/
-const hcl_body *hcl_doc_root(const hcl_doc *doc) { return doc ? doc->root : NULL; }
-
-const hcl_value *hcl_body_attr(const hcl_body *body, const char *name) {
-  if (body == NULL)
-    return NULL;
-  for (size_t i = 0; i < body->nattr; i++) {
-    if (strcmp(body->attrs[i]->name, name) == 0)
-      return body->attrs[i]->value;
-  }
-  return NULL;
-}
-
-size_t hcl_body_block_count(const hcl_body *body, const char *type) {
-  if (body == NULL)
-    return 0;
-  size_t n = 0;
-  for (size_t i = 0; i < body->nblock; i++) {
-    if (type == NULL || strcmp(body->blocks[i]->type, type) == 0)
-      n++;
-  }
-  return n;
-}
-
-const hcl_block *hcl_body_block_at(const hcl_body *body, const char *type, size_t idx) {
-  if (body == NULL)
-    return NULL;
-  size_t n = 0;
-  for (size_t i = 0; i < body->nblock; i++) {
-    if (type == NULL || strcmp(body->blocks[i]->type, type) == 0) {
-      if (n == idx)
-        return body->blocks[i];
-      n++;
-    }
-  }
-  return NULL;
-}
-
-const char *hcl_block_type(const hcl_block *b) { return b ? b->type : NULL; }
-size_t hcl_block_label_count(const hcl_block *b) { return b ? b->nlabel : 0; }
-const char *hcl_block_label(const hcl_block *b, size_t i) {
-  return (b != NULL && i < b->nlabel) ? b->labels[i] : NULL;
-}
-const hcl_body *hcl_block_body(const hcl_block *b) { return b ? b->body : NULL; }
-
-hcl_kind hcl_value_kind(const hcl_value *v) { return v->kind; }
-const char *hcl_value_string(const hcl_value *v) {
-  return (v != NULL && v->kind == HCL_STRING) ? v->str : NULL;
-}
-bool hcl_value_number(const hcl_value *v, double *out) {
-  if (v == NULL || v->kind != HCL_NUMBER)
-    return false;
-  if (out != NULL)
-    *out = v->num;
-  return true;
-}
-bool hcl_value_bool(const hcl_value *v, bool *out) {
-  if (v == NULL || v->kind != HCL_BOOL)
-    return false;
-  if (out != NULL)
-    *out = v->boolean;
-  return true;
-}
-size_t hcl_value_list_count(const hcl_value *v) {
-  return (v != NULL && v->kind == HCL_LIST) ? v->n : 0;
-}
-const hcl_value *hcl_value_list_at(const hcl_value *v, size_t i) {
-  return (v != NULL && v->kind == HCL_LIST && i < v->n) ? v->items[i] : NULL;
 }

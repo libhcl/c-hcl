@@ -13,35 +13,38 @@ TEST_CFLAGS += -fsanitize=$(SANITIZE)
 endif
 COVER_CFLAGS = $(TEST_CFLAGS) -fprofile-instr-generate -fcoverage-mapping
 
+SRCS := hcl.c ast.c
+OBJS := $(SRCS:.c=.o)
+
 all: libhcl.a
 
-hcl.o: hcl.c hcl.h
-	$(CC) $(CFLAGS) -c hcl.c -o $@
+%.o: %.c hcl.h hcl_internal.h
+	$(CC) $(CFLAGS) -c $< -o $@
 
-libhcl.a: hcl.o
+libhcl.a: $(OBJS)
 	$(AR) rcs $@ $^
 
 .PHONY: example
 example: examples/demo
-examples/demo: examples/demo.c hcl.c hcl.h
-	$(CC) $(CFLAGS) -I. examples/demo.c hcl.c -o $@
+examples/demo: examples/demo.c $(SRCS) hcl.h
+	$(CC) $(CFLAGS) -I. examples/demo.c $(SRCS) -o $@
 
 .PHONY: fmt
 fmt:
-	clang-format -i hcl.c hcl.h test/*.c examples/*.c
+	clang-format -i $(SRCS) hcl.h hcl_internal.h test/*.c examples/*.c
 
 .PHONY: test
 test:
-	$(CC) $(TEST_CFLAGS) hcl.c test/hcl_test.c -o test/hcl_test
+	$(CC) $(TEST_CFLAGS) $(SRCS) test/hcl_test.c -o test/hcl_test
 	./test/hcl_test
 
 .PHONY: cover
 cover:
 	rm -f *.profraw *.profdata
-	$(CC) $(COVER_CFLAGS) hcl.c test/hcl_test.c -o test/hcl_test
+	$(CC) $(COVER_CFLAGS) $(SRCS) test/hcl_test.c -o test/hcl_test
 	LLVM_PROFILE_FILE=hcl.profraw ./test/hcl_test >/dev/null
 	$(LLVM_PROFDATA) merge -sparse hcl.profraw -o hcl.profdata
-	$(LLVM_COV) report ./test/hcl_test -instr-profile=hcl.profdata hcl.c
+	$(LLVM_COV) report ./test/hcl_test -instr-profile=hcl.profdata $(SRCS)
 
 install: libhcl.a
 	install -d "$(DESTDIR)$(PREFIX)/lib" "$(DESTDIR)$(PREFIX)/include"
