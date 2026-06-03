@@ -143,4 +143,4 @@ build-time code generation. The grammar above is small and regular, so:
 
 The richer sibling [c-hcl2](https://github.com/libhcl/c-hcl2) is also
 hand-written, but its expression layer uses a Pratt (precedence-climbing) parser
-— see its [GRAMMAR.md](https://github.com/libhcl/c-hcl2/blob/master/GRAMMAR.md).
+— see its [GRAMMAR.md](https://github.com/libhcl/c-hcl2/blob/main/GRAMMAR.md).
