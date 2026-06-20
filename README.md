@@ -1,3 +1,5 @@
+<p align="center"><img src="https://raw.githubusercontent.com/libhcl/brand/main/social/libhcl.png" alt="libhcl/c-hcl" width="720"></p>
+
 # c-hcl
 
 A small, dependency-free C parser for the **declarative subset of HCL native
